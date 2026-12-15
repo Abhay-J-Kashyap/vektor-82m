@@ -1,0 +1,36 @@
+# Contrastive training pairs (English). ~1.04M rows. Train splits only.
+# No Stack Exchange data: AskUbuntuDupQuestions, SprintDuplicateQuestions and StackExchangeClustering.v2
+# are in the evaluation set.
+#
+# Names and column mappings were written without Hub access from the build workspace; the Kaggle
+# contrastive smoke test (a 20-step Kaggle run) loaded all of them.
+seed: 1234
+datasets:
+  - name: msmarco
+    hf_path: sentence-transformers/msmarco-bm25   # BM25-mined hard negatives
+    hf_config: triplet
+    split: train
+    columns: {query: anchor, positive: positive, negative: negative}
+    max_rows: 400000
+  - name: nli
+    hf_path: sentence-transformers/all-nli
+    hf_config: triplet
+    split: train
+    symmetric: true
+    columns: {anchor: anchor, positive: positive, negative: negative}
+    max_rows: 300000
+  - name: gooaq
+    hf_path: sentence-transformers/gooaq
+    split: train
+    columns: {question: anchor, answer: positive}
+    max_rows: 150000
+  - name: natural_questions
+    hf_path: sentence-transformers/natural-questions
+    split: train
+    columns: {query: anchor, answer: positive}
+    max_rows: 100000
+  - name: squad
+    hf_path: sentence-transformers/squad
+    split: train
+    columns: {question: anchor, answer: positive}
+    max_rows: 87599

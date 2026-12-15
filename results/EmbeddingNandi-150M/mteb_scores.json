@@ -1,0 +1,14 @@
+{
+  "Banking77Classification": 0.8058116883116883,
+  "TweetSentimentExtractionClassification": 0.7425297113752121,
+  "TwentyNewsgroupsClustering.v2": 0.47051716527406695,
+  "StackExchangeClustering.v2": 0.6889104363270095,
+  "ArguAna": 0.59483,
+  "SCIDOCS": 0.17237,
+  "FiQA2018": 0.47045,
+  "STSBenchmark": 0.8690831931817037,
+  "SICK-R": 0.7929980769596248,
+  "STS15": 0.8735834141129704,
+  "SprintDuplicateQuestions": 0.9309709472006488,
+  "AskUbuntuDupQuestions": 0.62211
+}

@@ -1,0 +1,6 @@
+# Our from-scratch encoder through the identical contrastive stage. Only the model, LR and output differ.
+extends: contrastive_baseline.yaml
+model: /vol/pretrain/hf_final
+out_dir: /vol/contrastive/own
+lr: 1.0e-4
+cap_usd: 4.0          # estimate ~$2

@@ -1,0 +1,37 @@
+# Publish the four models to the Hugging Face Hub: python -m embedder release --config configs/release.yaml
+# Before running: set hf_namespace, download the models into dirs (see README), and put the evaluation
+# results (results/README_table.md, results/*/memory.json) in results_dir.
+hf_namespace: null          # your Hugging Face username
+private: true               # set false when you're ready to share the links
+repos:
+  encoder: vektor-82m-encoder
+  embedding: vektor-82m
+  baseline_ettin68m: vektor-baseline-ettin68m
+  baseline_distilroberta: vektor-baseline-distilroberta
+dirs:
+  encoder: models/own_raw                       # /vol/pretrain/hf_final
+  embedding: models/own                         # /vol/contrastive/own
+  baseline_ettin68m: models/ettin68m            # /vol/contrastive/ettin68m
+  baseline_distilroberta: models/distilroberta  # /vol/contrastive/distilroberta
+results_dir: results
+costs_csv: results/costs.csv
+# Measured on Modal, 2026-12-15/16. GPU hours from the runs' own timers; dollars are real Modal billing
+# (GPU plus container CPU/RAM), read from `modal billing summary` around each run.
+facts:
+  author: Abhay J Kashyap
+  github_url: https://github.com/Abhay-J-Kashyap/vektor-82m
+  wandb_url: null           # set to a public W&B link if you make the project public; the card prints it
+  license: apache-2.0
+  params_m: 82.2
+  embedding_dim: 576
+  tokens_seen_b: 8.0        # 7,999,586,304 tokens
+  mlm_acc: 0.6375           # held-out masked-token accuracy at the end of pretraining
+  pretrain_gpu_hours: 4.11
+  pretrain_usd: 18.07
+  contrastive_gpu_hours: 0.90
+  contrastive_usd: 1.89
+  ettin68m_gpu_hours: 0.76
+  ettin68m_usd: 1.44
+  distilroberta_gpu_hours: 0.54
+  distilroberta_usd: 1.14
+  total_usd: 26.58          # whole project incl. data prep and evaluation (Modal billing, 2026-12-16)

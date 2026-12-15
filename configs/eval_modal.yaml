@@ -1,0 +1,16 @@
+# Evaluation on Modal (one L4 per model and task group): the same tasks, references and code as eval.yaml,
+# with fp16 and an encode batch of 256 for every model. Run: modal run modal_app.py::eval_prefetch, then
+# modal run modal_app.py::eval_run --stage own, then --stage rest (never --detach: see modal_app.py).
+extends: eval.yaml
+results_dir: results
+batch_size: 256
+fp16: true
+models:
+  - {name: own, path: /vol/contrastive/own}
+  - {name: ettin68m, path: /vol/contrastive/ettin68m}
+  - {name: distilroberta, path: /vol/contrastive/distilroberta}
+  - {name: own_raw, path: /vol/pretrain/hf_final}   # encoder before contrastive training (floor)
+# The authors' cleaned release of LongMemEval_s (noisy history sessions removed), MIT licence.
+longmemeval_repo: xiaowu0162/longmemeval-cleaned
+longmemeval_file: longmemeval_s_cleaned.json
+longmemeval_path: /vol/eval_data/longmemeval_s_cleaned.json

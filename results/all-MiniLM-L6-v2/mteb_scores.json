@@ -1,0 +1,14 @@
+{
+  "ArguAna": 0.50172,
+  "SCIDOCS": 0.21653,
+  "FiQA2018": 0.36865,
+  "Banking77Classification": 0.800357142857143,
+  "TweetSentimentExtractionClassification": 0.5405206564799094,
+  "TwentyNewsgroupsClustering.v2": 0.45562683078426713,
+  "StackExchangeClustering.v2": 0.5197933708373526,
+  "STSBenchmark": 0.8203376179566542,
+  "SICK-R": 0.7758285042269062,
+  "STS15": 0.8538882516943587,
+  "SprintDuplicateQuestions": 0.9455190766606922,
+  "AskUbuntuDupQuestions": 0.63482
+}

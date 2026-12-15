@@ -1,0 +1,102 @@
+[
+ {
+  "question_id": "q1",
+  "question_type": "single-session-user",
+  "question": "What is my dog's name?",
+  "answer": "Biscuit",
+  "haystack_session_ids": [
+   "s1",
+   "s2",
+   "s3"
+  ],
+  "haystack_sessions": [
+   [
+    {
+     "role": "user",
+     "content": "I like hiking."
+    },
+    {
+     "role": "assistant",
+     "content": "Nice!"
+    }
+   ],
+   [
+    {
+     "role": "user",
+     "content": "My dog is called Biscuit."
+    },
+    {
+     "role": "assistant",
+     "content": "Cute name."
+    },
+    {
+     "role": "user",
+     "content": "He is a beagle."
+    },
+    {
+     "role": "assistant",
+     "content": "Great breed."
+    }
+   ],
+   [
+    {
+     "role": "user",
+     "content": "Recommend a book."
+    },
+    {
+     "role": "assistant",
+     "content": "Try Dune."
+    }
+   ]
+  ],
+  "answer_session_ids": [
+   "s2"
+  ]
+ },
+ {
+  "question_id": "q2",
+  "question_type": "single-session-user",
+  "question": "Where do I work?",
+  "answer": "a bakery",
+  "haystack_session_ids": [
+   "s4"
+  ],
+  "haystack_sessions": [
+   [
+    {
+     "role": "user",
+     "content": "I work at a bakery."
+    },
+    {
+     "role": "assistant",
+     "content": "Sounds tasty."
+    }
+   ]
+  ],
+  "answer_session_ids": [
+   "s4"
+  ]
+ },
+ {
+  "question_id": "q3_abs",
+  "question_type": "single-session-user",
+  "question": "What is my cat's name?",
+  "answer": "unknown",
+  "haystack_session_ids": [
+   "s5"
+  ],
+  "haystack_sessions": [
+   [
+    {
+     "role": "user",
+     "content": "Hi"
+    },
+    {
+     "role": "assistant",
+     "content": "Hello"
+    }
+   ]
+  ],
+  "answer_session_ids": []
+ }
+]

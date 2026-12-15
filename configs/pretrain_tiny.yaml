@@ -1,0 +1,28 @@
+# Tiny CPU config for tests and local debugging.
+model:
+  hidden: 64
+  layers: 2
+  heads: 2
+  intermediate: 96
+seq_len: 64
+micro_batch: 8
+grad_accum: 1
+peak_lr: 3.0e-3
+betas: [0.9, 0.98]
+weight_decay: 1.0e-5
+warmup_frac: 0.02
+decay_frac: 0.1
+total_tokens: 60_000
+mask_rate: 0.3
+budget: {gpu: free, cap_usd: 0.0}
+guard_every_steps: 100
+ckpt_dir: runs/tiny
+ckpt_every_minutes: 0
+ckpt_every_steps: 0
+eval_every_steps: 20
+val_batches: 2
+compile: false
+bf16: false
+device: cpu
+wandb: {enabled: false, project: embedder}
+seed: 0

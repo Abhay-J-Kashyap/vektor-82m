@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.superpowers/
+wandb/
+runs/
+data/
+outputs/
+*.bin
+*.pt
+logs/
+logs_watcher_stdout.txt
+.venv/
+# private working notes, kept locally only
+HANDOFF.md
+docs/superpowers/

@@ -1,0 +1,8 @@
+# Baseline: DistilRoBERTa-base (82M, RoBERTa architecture, 514 positions) through the identical contrastive
+# stage. Only the model, LR, output and spending cap differ from contrastive_own.yaml.
+extends: contrastive_baseline.yaml
+model: distilbert/distilroberta-base
+out_dir: /vol/contrastive/distilroberta
+lr: 1.0e-4
+max_seq_length: 512   # 514 positions, 2 reserved by RoBERTa
+cap_usd: 3.0          # estimate ~$1.2-2

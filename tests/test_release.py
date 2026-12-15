@@ -1,0 +1,124 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from embedder.release import push, render_model_card
+
+FACTS = json.loads((Path(__file__).parent / "fixtures" / "release_facts.json").read_text())
+REQUIRED = ["## Architecture", "## Training data", "## Cost", "## Results", "## Limitations", "## How to use"]
+
+
+KINDS = ["encoder", "embedding", "baseline_ettin68m", "baseline_distilroberta"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_cards_complete(kind):
+    card = render_model_card(kind, FACTS)
+    assert all(h in card for h in REQUIRED) and "{{" not in card and "TODO" not in card
+    assert card.startswith("---\n") and "license: apache-2.0" in card
+    assert "·" in card and "Â" not in card  # the template is UTF-8, also on Windows
+
+
+@pytest.mark.parametrize("kind,title,hub_id,dims,usd", [
+    ("baseline_ettin68m", "Vektor baseline: Ettin-encoder-68m", "jhu-clsp/ettin-encoder-68m", "512/256/128/64", "$1.47"),
+    ("baseline_distilroberta", "Vektor baseline: DistilRoBERTa-base", "distilbert/distilroberta-base", "768/256/128/64", "$1.05"),
+])
+def test_baseline_cards_credit_the_base_model_and_never_claim_scratch(kind, title, hub_id, dims, usd):
+    card = render_model_card(kind, FACTS)
+    assert title in card and hub_id in card and dims in card and usd in card
+    assert FACTS[f"{kind}_repo"] in card and "from scratch" not in card.lower()
+    assert "ModernBERT-base" not in card
+
+
+def test_embedding_card_shows_usage_with_prompts():
+    card = render_model_card("embedding", FACTS)
+    assert 'prompt_name="query"' in card and FACTS["embedding_repo"] in card and "$24.60" in card
+
+
+def test_embedding_card_links_both_baselines_and_not_modernbert_base():
+    card = render_model_card("embedding", FACTS)
+    assert FACTS["baseline_ettin68m_repo"] in card and FACTS["baseline_distilroberta_repo"] in card
+    assert "ModernBERT-base" not in card
+
+
+def test_unset_wandb_url_is_not_printed_as_none():
+    card = render_model_card("embedding", dict(FACTS, wandb_url=None))
+    assert "Training logs: not published" in card and "None" not in card
+
+
+def test_missing_fact_raises():
+    facts = dict(FACTS)
+    del facts["total_usd"]
+    with pytest.raises(KeyError, match="total_usd"):
+        render_model_card("embedding", facts)
+
+
+def test_memory_table_labels_recall_any_and_all(tmp_path):
+    from embedder.release import memory_table
+
+    (tmp_path / "new").mkdir()
+    (tmp_path / "new" / "memory.json").write_text(json.dumps(
+        {"recall_any@5": 0.96, "recall_all@5": 0.81, "recall_any@10": 0.98, "recall_all@10": 0.9, "ndcg@10": 0.87}))
+    (tmp_path / "old").mkdir()
+    (tmp_path / "old" / "memory.json").write_text(json.dumps({"recall@5": 0.9, "recall@10": 0.95, "ndcg@10": 0.8}))
+    t = memory_table(tmp_path)
+    assert "recall-any@5 | recall-all@5" in t.splitlines()[0]
+    assert "| new | 0.96 | 0.81 | 0.98 | 0.90 | 0.87 |" in t and "| old | 0.90 | n/a | 0.95 | n/a | 0.80 |" in t
+
+
+def test_push_writes_readme_and_uploads(tmp_path):
+    calls = {}
+
+    class FakeApi:
+        def create_repo(self, repo_id, private, exist_ok):
+            calls["create"] = (repo_id, private, exist_ok)
+
+        def upload_folder(self, folder_path, repo_id, commit_message):
+            calls["upload"] = (folder_path, repo_id)
+
+    url = push(tmp_path, "me/model", "# card", private=True, api=FakeApi())
+    assert (tmp_path / "README.md").read_text() == "# card"
+    assert calls["create"] == ("me/model", True, True) and calls["upload"] == (str(tmp_path), "me/model")
+    assert url == "https://huggingface.co/me/model"
+
+
+def test_release_from_config_pushes_four_models(tmp_path):
+    from embedder.config import load_config
+    from embedder.release import release_from_config
+
+    results = tmp_path / "results"
+    (results / "own").mkdir(parents=True)
+    (results / "README_table.md").write_text(FACTS["results_table"])
+    (results / "own" / "memory.json").write_text(json.dumps({"recall@5": 0.7, "recall@10": 0.8, "ndcg@10": 0.55}))
+    (results / "costs.csv").write_text("run_id,gpu,seconds,usd,status,utc_timestamp\nr1,H100,100,10.5,ok,x\nr2,L40S,10,2.0,ok,x\n")
+    dirs = {k: tmp_path / k for k in KINDS}
+    for d in dirs.values():
+        d.mkdir()
+    cfg = load_config("configs/release.yaml")
+    cfg["hf_namespace"] = "me"
+    cfg["results_dir"], cfg["costs_csv"] = str(results), str(results / "costs.csv")
+    cfg["dirs"] = {k: str(v) for k, v in dirs.items()}
+    cfg["facts"] = {k: v for k, v in FACTS.items() if not k.endswith("_repo") and k not in (
+        "results_table", "memory_table", "total_usd")}
+    pushed = []
+
+    class FakeApi:
+        def create_repo(self, repo_id, private, exist_ok):
+            pushed.append(repo_id)
+
+        def upload_folder(self, folder_path, repo_id, commit_message):
+            pass
+
+    urls = release_from_config(cfg, api=FakeApi())
+    assert pushed == ["me/vektor-82m-encoder", "me/vektor-82m", "me/vektor-baseline-ettin68m",
+                      "me/vektor-baseline-distilroberta"]
+    assert "$12.50" in (dirs["embedding"] / "README.md").read_text(encoding="utf-8") and len(urls) == 4
+
+
+def test_release_requires_namespace():
+    from embedder.config import load_config
+    from embedder.release import release_from_config
+
+    with pytest.raises(ValueError, match="hf_namespace"):
+        release_from_config(load_config("configs/release.yaml"))

@@ -1,0 +1,8 @@
+# Baseline: Ettin-encoder-68m (ModernBERT architecture, close to our encoder's size) through the identical
+# contrastive stage. Only the model, LR, output and spending cap differ from contrastive_own.yaml.
+extends: contrastive_baseline.yaml
+model: jhu-clsp/ettin-encoder-68m
+out_dir: /vol/contrastive/ettin68m
+lr: 1.0e-4
+max_seq_length: 512
+cap_usd: 4.0          # estimate ~$1.2-2

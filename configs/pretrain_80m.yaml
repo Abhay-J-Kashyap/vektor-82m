@@ -1,0 +1,31 @@
+# Full pretraining run on one Modal H100. ~82M params, 524,288 tokens per optimizer step.
+model:
+  hidden: 576
+  layers: 16
+  heads: 9
+  intermediate: 1536
+seq_len: 512
+micro_batch: 128
+grad_accum: 8
+peak_lr: 8.0e-4
+betas: [0.9, 0.98]
+weight_decay: 1.0e-5
+warmup_frac: 0.02
+decay_frac: 0.1
+# Cap. Checked against the H100 benchmark (561k tok/s): 8B tokens fit in the $20 budget, so it stayed.
+total_tokens: 8_000_000_000
+mask_rate: 0.3
+budget: {gpu: H100, cap_usd: 20.0}
+guard_every_steps: 100
+data:
+  train_glob: /vol/data/shard_*.bin
+  val_glob: /vol/data/val_*.bin
+ckpt_dir: /vol/pretrain
+cost_log: /vol/costs.csv
+ckpt_every_minutes: 20
+eval_every_steps: 250
+val_batches: 16
+compile: true
+bf16: true
+wandb: {enabled: true, project: embedder}
+seed: 0

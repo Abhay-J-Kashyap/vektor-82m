@@ -1,0 +1,41 @@
+# Pretraining corpus for the v1 English encoder.
+# Weights are document-level sampling probabilities. Long documents (code) inflate a source's token
+# share, so check report.json after the Kaggle source check and adjust weights to hit the targets:
+# ~85% web text, ~7% code, ~5% math, ~3% textbook-style text.
+#
+# Kaggle 20M check (weights .85/.07/.05/.03) gave token shares fineweb .756, code .165, finemath .060,
+# cosmopedia .019; weights below were rescaled by (target share / observed tokens-per-doc).
+#
+# Dataset names were chosen without Hub access from the build workspace; they are verified by the
+# Kaggle source check (a 20M-token run); all four loaded.
+out_dir: /vol/data
+total_tokens: 8_000_000_000
+shard_tokens: 100_000_000
+seed: 1234
+log_every: 100_000_000
+
+sources:
+  - name: fineweb-edu
+    hf_path: HuggingFaceFW/fineweb-edu
+    hf_config: sample-10BT
+    split: train
+    text_field: text
+    weight: 0.890
+  - name: code
+    hf_path: codeparrot/codeparrot-clean   # Python, permissive licences, deduplicated
+    hf_config: null
+    split: train
+    text_field: content
+    weight: 0.028
+  - name: finemath
+    hf_path: HuggingFaceTB/finemath
+    hf_config: finemath-4plus
+    split: train
+    text_field: text
+    weight: 0.039
+  - name: cosmopedia
+    hf_path: HuggingFaceTB/cosmopedia     # synthetic textbooks; replaces the spec's Q&A slot (see ledger)
+    hf_config: web_samples_v2
+    split: train
+    text_field: text
+    weight: 0.043

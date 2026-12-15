@@ -1,0 +1,17 @@
+# Evaluation on a free Kaggle/Colab GPU: the same task list and code as the Modal run (configs/eval_modal.yaml,
+# which extends this file with fp16, batch 256 and volume paths). Same settings for every model.
+# Model paths: download our models from the Modal volume (`modal volume get embedder-vol contrastive/own ...`)
+# and attach them to the notebook, or point at Hugging Face repo ids once they are pushed.
+results_dir: results
+batch_size: 128
+models:
+  - {name: own, path: /kaggle/input/embedder-models/own}
+  - {name: ettin68m, path: /kaggle/input/embedder-models/ettin68m}            # baseline: jhu-clsp/ettin-encoder-68m
+  - {name: distilroberta, path: /kaggle/input/embedder-models/distilroberta}  # baseline: distilbert/distilroberta-base
+  - {name: own_raw, path: /kaggle/input/embedder-models/own_raw}   # encoder before contrastive training (floor)
+references:
+  - sentence-transformers/all-MiniLM-L6-v2
+  - BAAI/bge-small-en-v1.5
+  - FrontiersMind/EmbeddingNandi-150M
+# LongMemEval_s, the authors' cleaned release (xiaowu0162/longmemeval-cleaned on the Hub, MIT licence).
+longmemeval_path: /kaggle/input/longmemeval/longmemeval_s_cleaned.json

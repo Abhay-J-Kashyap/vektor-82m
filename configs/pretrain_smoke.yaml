@@ -1,0 +1,19 @@
+# Smoke test on a free Kaggle T4. Full-size model, small token count.
+# T4s have no fast bf16, so this runs in fp32 without torch.compile: slow, but it only has to prove
+# that loss falls, checkpoints resume, and the export loads. ~50M tokens is roughly an hour.
+extends: pretrain_80m.yaml
+total_tokens: 50_000_000
+micro_batch: 16
+grad_accum: 64
+budget: {gpu: free, cap_usd: 0.0}
+data:
+  train_glob: /kaggle/working/data/shard_*.bin
+  val_glob: /kaggle/working/data/val_*.bin
+ckpt_dir: /kaggle/working/pretrain_smoke
+cost_log: /kaggle/working/costs.csv
+ckpt_every_minutes: 10
+eval_every_steps: 10
+val_batches: 4
+compile: false
+bf16: false
+wandb: {enabled: false, project: embedder}

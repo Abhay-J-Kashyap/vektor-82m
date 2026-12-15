@@ -1,0 +1,12 @@
+# Modal on-demand GPU prices, USD per hour (Starter plan, checked 2026-12-08).
+gpu_rates:
+  T4: 0.59
+  L4: 0.80
+  A10: 1.10
+  L40S: 1.95
+  A100-40GB: 2.10
+  A100-80GB: 2.50
+  H100: 3.95
+  # Free GPUs (Kaggle, Colab) and CPU-only runs.
+  free: 0.0
+  cpu: 0.0
