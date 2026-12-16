@@ -172,9 +172,12 @@ def release_from_config(cfg: dict, api=None) -> dict[str, str]:
     results_dir = Path(cfg.get("results_dir", "results"))
     facts["results_table"] = relabel_rows((results_dir / "README_table.md").read_text(encoding="utf-8").strip(), names)
     facts["memory_table"] = memory_table(results_dir, names)
+    card_files = cfg.get("card_files") or {}  # hand-written cards replace the rendered ones
     urls = {}
     for kind in publish:
-        urls[kind] = push(Path(cfg["dirs"][kind]), facts[f"{kind}_repo"], render_model_card(kind, facts),
+        card = (Path(card_files[kind]).read_text(encoding="utf-8") if kind in card_files
+                else render_model_card(kind, facts))
+        urls[kind] = push(Path(cfg["dirs"][kind]), facts[f"{kind}_repo"], card,
                           private=bool(cfg.get("private", True)), api=api)
         print(f"{kind}: {urls[kind]}")
     return urls

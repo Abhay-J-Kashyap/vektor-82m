@@ -5,6 +5,9 @@ hf_namespace: Abhay2310
 private: false              # public: the GitHub README links to it
 # Only our embedding model is published (the other kinds below can be added to this list later).
 publish: [embedding]
+# The published model card is hand-written; it replaces the rendered one on every release.
+card_files:
+  embedding: docs/model_card_vektor-82m.md
 repos:
   encoder: vektor-82m-encoder
   embedding: vektor-82m

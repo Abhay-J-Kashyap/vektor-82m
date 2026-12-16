@@ -76,6 +76,39 @@ def test_release_publishes_only_the_kinds_listed(tmp_path):
     assert "vektor-baseline" not in (emb / "README.md").read_text(encoding="utf-8")
 
 
+def test_release_uses_a_hand_written_card_when_configured(tmp_path):
+    from embedder.config import load_config
+    from embedder.release import release_from_config
+
+    results = tmp_path / "results"
+    results.mkdir()
+    (results / "README_table.md").write_text(FACTS["results_table"])
+    emb, card = tmp_path / "embedding", tmp_path / "card.md"
+    emb.mkdir()
+    card.write_text("---\nlicense: apache-2.0\n---\n# My own card · ✓\n", encoding="utf-8")
+    cfg = load_config("configs/release.yaml")
+    cfg.update(results_dir=str(results), publish=["embedding"], dirs={"embedding": str(emb)},
+               card_files={"embedding": str(card)})
+
+    class FakeApi:
+        def create_repo(self, repo_id, private, exist_ok):
+            pass
+
+        def upload_folder(self, folder_path, repo_id, commit_message):
+            pass
+
+    release_from_config(cfg, api=FakeApi())
+    assert (emb / "README.md").read_text(encoding="utf-8") == card.read_text(encoding="utf-8")
+
+
+def test_release_config_points_at_the_hand_written_vektor_card():
+    from embedder.config import load_config
+
+    cfg = load_config("configs/release.yaml")
+    text = Path(cfg["card_files"]["embedding"]).read_text(encoding="utf-8")
+    assert text.startswith("---\n") and "12-task English MTEB subset" in text and "Recall-all@k" in text
+
+
 def test_unset_wandb_url_is_not_printed_as_none():
     card = render_model_card("embedding", dict(FACTS, wandb_url=None))
     assert "Training logs: not published" in card and "None" not in card
