@@ -4,7 +4,7 @@ An English text embedding model built end to end: my own tokenizer, an 82M-param
 
 Everything (data preparation, pretraining, contrastive training of all three encoders, evaluation) ran on [Modal](https://modal.com): one H100 for pretraining, L40S GPUs for contrastive training and L4s for evaluation.
 
-The full story, including what went wrong, is in [docs/writeup.md](docs/writeup.md).
+**Model:** [Abhay2310/vektor-82m on Hugging Face](https://huggingface.co/Abhay2310/vektor-82m). The full story, including what went wrong, is in [docs/writeup.md](docs/writeup.md).
 
 ## Results
 
@@ -41,12 +41,12 @@ Per-task scores are in `results/<model>/mteb_scores.json` and `results/<model>/m
 
 ## Use the model
 
-The weights are not on the Hugging Face Hub yet (the link will go here). Until then, load the trained folder (`/vol/contrastive/own` on the Modal volume, downloaded):
+The model is on the Hugging Face Hub: [**Abhay2310/vektor-82m**](https://huggingface.co/Abhay2310/vektor-82m).
 
 ```python
 from sentence_transformers import SentenceTransformer
 
-model = SentenceTransformer("path/to/vektor-82m")
+model = SentenceTransformer("Abhay2310/vektor-82m")
 queries = model.encode(["how do I reset my password?"], prompt_name="query")  # adds "query: "
 docs = model.encode(["Open Settings > Security and choose Reset password."], prompt_name="document")  # adds "passage: "
 print(model.similarity(queries, docs))
@@ -110,7 +110,7 @@ For Modal, run once on your machine from the project folder: `pip install modal`
 6. **Pretrain** (Modal H100, ≤ $20; rerun the same command to resume): `modal run --detach modal_app.py::pretrain --config configs/pretrain_80m.yaml`. Check with `python scripts/mlm_check.py <downloaded hf_final>` (put the mask right after the previous word, e.g. `is<|mask|>`: the tokenizer attaches a word's leading space to the word).
 7. **Contrastive training** (Modal L40S, one at a time): our encoder (cap $4) `modal run --detach modal_app.py::contrastive --config configs/contrastive_own.yaml`, then the baselines Ettin-encoder-68m (cap $4) `... --config configs/contrastive_ettin68m.yaml` and DistilRoBERTa-base (cap $3) `... --config configs/contrastive_distilroberta.yaml`. Dry-run any config locally for free first: `python scripts/dryrun_contrastive.py <config>`. (`contrastive_baseline.yaml` is the shared recipe they all extend; its ModernBERT-base run was dropped from v1 as too costly.)
 8. **Evaluate** (Modal L4, ~$2.50 for all 21 jobs, about 30 min): `modal run modal_app.py::eval_prefetch` (caches datasets, LongMemEval and reference models on the volume), then `modal run modal_app.py::eval_run --stage own` (our model, as a check), then `modal run modal_app.py::eval_run --stage rest`. `--groups` and `--models` rerun parts. Run `eval_run` without `--detach`: it is the local process that cancels everything if projected spend reaches $29.50. Then `python -m embedder evaluate --config configs/eval_modal.yaml --table` writes `results/README_table.md`. A free alternative is Kaggle with `configs/eval.yaml` (`python -m embedder evaluate ...` and `python -m embedder memory-eval ...`).
-9. **Release**: fill in `hf_namespace` in `configs/release.yaml`, download the models into its `dirs`, then `python -m embedder release --config configs/release.yaml`.
+9. **Release**: `python -m embedder release --config configs/release.yaml` uploads the models listed under `publish` (only vektor-82m) from their `dirs` to the `hf_namespace` account, with model cards rendered from `results/`. Needs a write token (`hf auth login`).
 
 ## Layout
 

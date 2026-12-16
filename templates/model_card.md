@@ -21,9 +21,9 @@ Code, configs and the full write-up: {{github_url}} · Training logs: {{wandb_ur
 
 {{training_data}}
 
-## Cost
+## Compute
 
-{{cost}}
+{{compute}}
 
 ## Results
 

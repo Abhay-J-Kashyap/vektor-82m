@@ -3,7 +3,6 @@ two baselines (encoders of similar size put through the identical contrastive st
 
 from __future__ import annotations
 
-import csv
 import json
 import re
 from pathlib import Path
@@ -12,7 +11,7 @@ from typing import Literal
 Kind = Literal["encoder", "embedding", "baseline_ettin68m", "baseline_distilroberta"]
 
 # Third-party encoders put through our contrastive stage. Key = the suffix of their card kind and the
-# prefix of their facts (<key>_gpu_hours, <key>_usd).
+# prefix of their facts (<key>_gpu_hours).
 BASELINES: dict[str, dict] = {
     "ettin68m": {"name": "Ettin-encoder-68m", "hub_id": "jhu-clsp/ettin-encoder-68m",
                  "by": "Johns Hopkins University (CLSP)", "tag": "modernbert", "dim": 512,
@@ -70,8 +69,7 @@ def _facts_for(kind: Kind, f: dict) -> dict:
                         "on its own it predicts masked tokens and is meant for fine-tuning."),
             "architecture": _ARCH.format(**f),
             "training_data": _PRETRAIN_DATA.format(**f),
-            "cost": (f"Pretraining: {f['pretrain_gpu_hours']} H100-hours, ${f['pretrain_usd']:.2f} on Modal. "
-                     f"Whole project: ${f['total_usd']:.2f}."),
+            "compute": f"Pretraining: {f['pretrain_gpu_hours']} H100-hours on Modal.",
             "results": f"Masked-token accuracy on held-out data: {f['mlm_acc']:.2f}. Embedding results: see the embedding model.",
             "limitations": ("English only. Trained on far fewer tokens than production encoders (ModernBERT saw ~2T), "
                             "so expect weaker downstream quality. Max 512 tokens."),
@@ -80,9 +78,10 @@ def _facts_for(kind: Kind, f: dict) -> dict:
                       'print(fill("The capital of France is<|mask|>."))\n```'),
         }
     if kind == "embedding":
+        # Link our published baseline repos if there are any, otherwise the original checkpoints.
         baselines = " and ".join(
-            f"{b['name']} ([{f[f'baseline_{key}_repo']}](https://huggingface.co/{f[f'baseline_{key}_repo']}))"
-            for key, b in BASELINES.items())
+            f"{b['name']} ([{repo}](https://huggingface.co/{repo}))"
+            for key, b in BASELINES.items() for repo in [f.get(f"baseline_{key}_repo") or b["hub_id"]])
         return common | {
             "library_name": "sentence-transformers", "pipeline_tag": "sentence-similarity",
             "tags": "- sentence-transformers\n- sentence-similarity\n- feature-extraction\n- modernbert",
@@ -92,9 +91,8 @@ def _facts_for(kind: Kind, f: dict) -> dict:
                         f"encoders of similar size put through the identical contrastive stage: {baselines}."),
             "architecture": _ARCH.format(**f) + f" Mean pooling, then L2 normalisation; {f['embedding_dim']}-dim vectors.",
             "training_data": _PRETRAIN_DATA.format(**f) + "\n\n" + _CONTRASTIVE_DATA.format(dims="576/256/128/64"),
-            "cost": (f"Pretraining: {f['pretrain_gpu_hours']} H100-hours (${f['pretrain_usd']:.2f}). Contrastive: "
-                     f"{f['contrastive_gpu_hours']} L40S-hours (${f['contrastive_usd']:.2f}). Whole project, "
-                     f"including the baselines: ${f['total_usd']:.2f} of Modal credit."),
+            "compute": (f"Pretraining: {f['pretrain_gpu_hours']} H100-hours. Contrastive training: "
+                        f"{f['contrastive_gpu_hours']} L40S-hours. Both on Modal."),
             "results": results,
             "limitations": ("English only. Small and briefly pretrained, so it trails established small embedding "
                             "models such as bge-small on most tasks; the comparison table shows by how much. "
@@ -115,7 +113,8 @@ def _facts_for(kind: Kind, f: dict) -> dict:
                         f"The encoder is {b['name']} by {b['by']}; only the contrastive stage was done here."),
             "architecture": f"{b['architecture']}, mean pooling, L2 normalisation; {b['dim']}-dim vectors.",
             "training_data": _CONTRASTIVE_DATA.format(dims=f"{b['dim']}/256/128/64"),
-            "cost": (f"Contrastive: {f[f'{key}_gpu_hours']} L40S-hours (${f[f'{key}_usd']:.2f}) on Modal."),
+            "compute": (f"Contrastive training: {f[f'{key}_gpu_hours']} L40S-hours on Modal. The encoder's "
+                        "pretraining was done by its authors."),
             "results": results,
             "limitations": "English only. Max 512 tokens in this setup. A comparison baseline, not a tuned model.",
             "usage": _EMBED_USAGE.format(repo=f[f"{kind}_repo"]),
@@ -146,9 +145,16 @@ def push(folder: Path, repo_id: str, card: str, private: bool = True, api=None) 
     return f"https://huggingface.co/{repo_id}"
 
 
-def total_cost(costs_csv: Path) -> float:
-    with Path(costs_csv).open() as f:
-        return sum(float(r["usd"]) for r in csv.DictReader(f))
+def relabel_rows(table: str, names: dict[str, str]) -> str:
+    """Replace the first cell of each markdown table row with its display name, when one is given."""
+    out = []
+    for line in table.splitlines():
+        cells = line.split(" | ")
+        key = cells[0].removeprefix("| ").strip()
+        if line.startswith("| ") and key in names:
+            cells[0] = f"| {names[key]}"
+        out.append(" | ".join(cells))
+    return "\n".join(out)
 
 
 def release_from_config(cfg: dict, api=None) -> dict[str, str]:
@@ -156,29 +162,37 @@ def release_from_config(cfg: dict, api=None) -> dict[str, str]:
     if not cfg.get("hf_namespace"):
         raise ValueError("set hf_namespace in configs/release.yaml (your Hugging Face username)")
     ns = cfg["hf_namespace"]
+    names = cfg.get("display_names") or {}
     facts = dict(cfg["facts"])
-    facts.update({f"{kind}_repo": f"{ns}/{cfg['repos'][kind]}" for kind in KINDS})
+    publish = list(cfg.get("publish") or KINDS)
+    unknown = [k for k in publish if k not in KINDS]
+    if unknown:
+        raise ValueError(f"unknown model(s) to publish: {unknown}; choose from {list(KINDS)}")
+    facts.update({f"{kind}_repo": f"{ns}/{cfg['repos'][kind]}" for kind in publish})
     results_dir = Path(cfg.get("results_dir", "results"))
-    facts["results_table"] = (results_dir / "README_table.md").read_text().strip()
-    facts["memory_table"] = memory_table(results_dir)
-    facts.setdefault("total_usd", total_cost(Path(cfg.get("costs_csv", results_dir / "costs.csv"))))
+    facts["results_table"] = relabel_rows((results_dir / "README_table.md").read_text(encoding="utf-8").strip(), names)
+    facts["memory_table"] = memory_table(results_dir, names)
     urls = {}
-    for kind in KINDS:
+    for kind in publish:
         urls[kind] = push(Path(cfg["dirs"][kind]), facts[f"{kind}_repo"], render_model_card(kind, facts),
                           private=bool(cfg.get("private", True)), api=api)
         print(f"{kind}: {urls[kind]}")
     return urls
 
 
-def memory_table(results_dir: Path) -> str:
-    """recall-any@k: at least one answer session in the top k; recall-all@k: every answer session in the top k."""
+def memory_table(results_dir: Path, names: dict[str, str] | None = None) -> str:
+    """recall-any@k: at least one answer session in the top k; recall-all@k: every answer session in the top k.
+    Rows follow `names` (results folder -> display name) first, then any other folders alphabetically."""
+    names = names or {}
     keys = ["recall_any@5", "recall_all@5", "recall_any@10", "recall_all@10", "ndcg@10"]
     rows = ["| model | recall-any@5 | recall-all@5 | recall-any@10 | recall-all@10 | nDCG@10 |",
             "|---|---|---|---|---|---|"]
-    for f in sorted(Path(results_dir).glob("*/memory.json")):
-        m = json.loads(f.read_text())
+    found = {f.parent.name: f for f in Path(results_dir).glob("*/memory.json")}
+    order = [n for n in names if n in found] + sorted(n for n in found if n not in names)
+    for name in order:
+        m = json.loads(found[name].read_text(encoding="utf-8"))
         for k in (5, 10):  # results written before the any/all split only have "recall@k" (= recall-any)
             m.setdefault(f"recall_any@{k}", m.get(f"recall@{k}"))
         cells = [f"{m[k]:.3f}" if m.get(k) is not None else "n/a" for k in keys]
-        rows.append(f"| {f.parent.name} | " + " | ".join(cells) + " |")
+        rows.append(f"| {names.get(name, name)} | " + " | ".join(cells) + " |")
     return "\n".join(rows)
