@@ -141,7 +141,7 @@ def test_results_table_gives_no_overall_for_incomplete_rows():
                        "part": {"ArguAna": 0.4, "STSBenchmark": 0.7}})
     full = next(line for line in t.splitlines() if line.startswith("| full |"))
     part = next(line for line in t.splitlines() if line.startswith("| part |"))
-    assert full.endswith("| 0.57 |")
+    assert full.endswith("| 0.567 |")  # 3 decimals: 2 would hide gaps like 0.595 vs 0.625
     assert part.endswith("| – |")  # missing a task type the others have: its overall would not be comparable
 
 

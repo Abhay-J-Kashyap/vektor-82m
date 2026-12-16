@@ -179,6 +179,6 @@ def memory_table(results_dir: Path) -> str:
         m = json.loads(f.read_text())
         for k in (5, 10):  # results written before the any/all split only have "recall@k" (= recall-any)
             m.setdefault(f"recall_any@{k}", m.get(f"recall@{k}"))
-        cells = [f"{m[k]:.2f}" if m.get(k) is not None else "n/a" for k in keys]
+        cells = [f"{m[k]:.3f}" if m.get(k) is not None else "n/a" for k in keys]
         rows.append(f"| {f.parent.name} | " + " | ".join(cells) + " |")
     return "\n".join(rows)

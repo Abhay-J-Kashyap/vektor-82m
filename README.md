@@ -1,8 +1,8 @@
 # Vektor-82M
 
-An English text embedding model built end to end: my own tokenizer, an 82M-parameter ModernBERT-style encoder pretrained from scratch, a contrastive stage that turns it into an embedding model, and a fixed evaluation. Two public encoders of similar size, Ettin-encoder-68m and DistilRoBERTa-base, go through the identical contrastive stage as baselines, so the comparison measures one thing: what a small, briefly pretrained encoder costs.
+An English text embedding model built end to end: my own tokenizer, an 82M-parameter ModernBERT-style encoder pretrained from scratch, a contrastive stage that turns it into an embedding model, and a fixed evaluation. Two public encoders of similar size, Ettin-encoder-68m and DistilRoBERTa-base, went through the identical contrastive stage as baselines: same data, settings and learning rate, so the differences between the three come from the pretrained encoders they started from (which differ in pretraining data, scale and architecture, not just token count).
 
-Everything (data preparation, pretraining, contrastive training of all three encoders, evaluation) ran on **$30 of Modal credit**. The real bill was **$26.58**.
+Everything (data preparation, pretraining, contrastive training of all three encoders, evaluation) ran on [Modal](https://modal.com): one H100 for pretraining, L40S GPUs for contrastive training and L4s for evaluation.
 
 The full story, including what went wrong, is in [docs/writeup.md](docs/writeup.md).
 
@@ -12,31 +12,47 @@ Twelve English MTEB tasks across six task types, chosen and frozen in code befor
 
 | model | Retrieval | STS | Classification | Clustering | PairClassification | Reranking | overall |
 |---|---|---|---|---|---|---|---|
-| own | 0.23 | 0.80 | 0.65 | 0.44 | 0.91 | 0.55 | 0.60 |
-| ettin68m | 0.25 | 0.82 | 0.68 | 0.47 | 0.94 | 0.59 | 0.62 |
-| distilroberta | 0.26 | 0.82 | 0.69 | 0.49 | 0.91 | 0.58 | 0.62 |
-| own_raw | 0.07 | 0.51 | 0.53 | 0.28 | 0.43 | 0.46 | 0.38 |
-| all-MiniLM-L6-v2 | 0.36 | 0.82 | 0.67 | 0.49 | 0.95 | 0.63 | 0.65 |
-| bge-small-en-v1.5 | 0.40 | 0.84 | 0.72 | 0.53 | 0.97 | 0.62 | 0.68 |
-| EmbeddingNandi-150M | 0.41 | 0.85 | 0.77 | 0.58 | 0.93 | 0.62 | 0.69 |
+| **vektor-82m (ours)** | 0.228 | 0.796 | 0.648 | 0.442 | 0.905 | 0.553 | **0.595** |
+| Ettin-encoder-68m + same contrastive stage | 0.248 | 0.824 | 0.685 | 0.468 | 0.938 | 0.586 | 0.625 |
+| DistilRoBERTa-base + same contrastive stage | 0.260 | 0.816 | 0.686 | 0.486 | 0.914 | 0.577 | 0.623 |
+| vektor-82m before contrastive training (floor) | 0.068 | 0.512 | 0.533 | 0.283 | 0.427 | 0.456 | 0.380 |
+| all-MiniLM-L6-v2 (reference) | 0.362 | 0.817 | 0.670 | 0.488 | 0.946 | 0.635 | 0.653 |
+| bge-small-en-v1.5 (reference) | 0.404 | 0.842 | 0.721 | 0.526 | 0.967 | 0.618 | 0.680 |
+| EmbeddingNandi-150M (reference) | 0.413 | 0.845 | 0.774 | 0.580 | 0.931 | 0.622 | 0.694 |
 
-- **own**: Vektor-82M, this project's model. **own_raw**: the same encoder before contrastive training (mean pooling), as a floor.
-- **ettin68m**, **distilroberta**: the baselines, put through exactly the same contrastive stage as ours.
-- **all-MiniLM-L6-v2**, **bge-small-en-v1.5**, **EmbeddingNandi-150M**: published embedding models, evaluated as released (their own prompts and length limits). They were trained with different, much larger contrastive recipes, so they are reference points, not like-for-like baselines.
+- **vektor-82m is about 0.03 behind both baselines overall** (0.595 vs 0.625 and 0.623), most on retrieval and reranking. Pair classification and reranking are single-task types, so they weigh as much in "overall" as the three-task types; the plain mean over all 12 tasks tells the same story (0.559 vs 0.587 and 0.589).
+- Contrastive training lifts the same encoder from 0.380 to 0.595.
+- It beats all-MiniLM-L6-v2 on two tasks: TweetSentiment (0.591 vs 0.541) and StackExchange clustering (0.566 vs 0.520).
+- The three references are published models evaluated as released (their own prompts and length limits). They were trained with different, much larger contrastive recipes, so they are reference points, not like-for-like baselines.
 
 Agent memory on LongMemEval_s (the authors' cleaned release, 470 questions without the abstention ones): for each question, rank the user's 38-62 past chat sessions and find the ones that hold the answer (300 of the 470 questions need more than one session). recall-any@k counts a question as found if at least one answer session is in the top k; recall-all@k needs every answer session in the top k.
 
 | model | recall-any@5 | recall-all@5 | recall-any@10 | recall-all@10 | nDCG@10 |
 |---|---|---|---|---|---|
-| own | 0.962 | 0.832 | 0.979 | 0.919 | 0.875 |
-| ettin68m | 0.964 | 0.855 | 0.981 | 0.934 | 0.896 |
-| distilroberta | 0.972 | 0.872 | 0.981 | 0.943 | 0.914 |
-| own_raw | 0.053 | 0.040 | 0.143 | 0.074 | 0.048 |
-| all-MiniLM-L6-v2 | 0.977 | 0.849 | 0.985 | 0.951 | 0.910 |
-| bge-small-en-v1.5 | 0.970 | 0.864 | 0.979 | 0.945 | 0.905 |
-| EmbeddingNandi-150M | 0.970 | 0.885 | 0.989 | 0.964 | 0.925 |
+| **vektor-82m (ours)** | 0.962 | **0.832** | 0.979 | 0.919 | 0.875 |
+| Ettin-encoder-68m + same contrastive stage | 0.964 | 0.855 | 0.981 | 0.934 | 0.896 |
+| DistilRoBERTa-base + same contrastive stage | 0.972 | 0.872 | 0.981 | 0.943 | 0.914 |
+| vektor-82m before contrastive training (floor) | 0.053 | 0.040 | 0.143 | 0.074 | 0.048 |
+| all-MiniLM-L6-v2 (reference) | 0.977 | 0.849 | 0.985 | 0.951 | 0.910 |
+| bge-small-en-v1.5 (reference) | 0.970 | 0.864 | 0.979 | 0.945 | 0.905 |
+| EmbeddingNandi-150M (reference) | 0.970 | 0.885 | 0.989 | 0.964 | 0.925 |
 
-Per-task scores are in `results/<model>/mteb_scores.json` and `results/<model>/memory.json`.
+Per-task scores are in `results/<model>/mteb_scores.json` and `results/<model>/memory.json` (there `own` is vektor-82m and `own_raw` its encoder before contrastive training). All numbers come from one training run per model.
+
+## Use the model
+
+The weights are not on the Hugging Face Hub yet (the link will go here). Until then, load the trained folder (`/vol/contrastive/own` on the Modal volume, downloaded):
+
+```python
+from sentence_transformers import SentenceTransformer
+
+model = SentenceTransformer("path/to/vektor-82m")
+queries = model.encode(["how do I reset my password?"], prompt_name="query")  # adds "query: "
+docs = model.encode(["Open Settings > Security and choose Reset password."], prompt_name="document")  # adds "passage: "
+print(model.similarity(queries, docs))
+```
+
+Use `prompt_name="query"` for queries and for symmetric tasks (similarity, clustering, classification), and `prompt_name="document"` for passages being searched. Vectors are 576-dim and L2-normalised; `truncate_dim=256`, `128` or `64` gives smaller vectors (Matryoshka training) at a small cost in quality. Inputs are cut at 512 tokens.
 
 ## How it works
 
@@ -44,26 +60,11 @@ Per-task scores are in `results/<model>/mteb_scores.json` and `results/<model>/m
 |---|---|---|
 | Tokenizer | My 32k byte-level BPE from [LLM_from_scratch](https://github.com/Abhay-J-Kashyap/LLM_from_scratch) plus a `<\|mask\|>` token | `src/embedder/tokenizer.py` |
 | Encoder | ModernBERT-style encoder written in PyTorch: 16 layers, hidden 576, GeGLU, RoPE, 82.2M params. Weight-compatible with Hugging Face's `ModernBertModel` (checked by an equivalence test), so the release needs no custom code | `model.py`, `convert.py` |
-| Pretraining | Masked-language modelling (30%) on 8.0B tokens (FineWeb-Edu, Python code, FineMath, Cosmopedia), warmup-stable-decay schedule, atomic resumable checkpoints, and a budget guard that ends the run before it costs more than $20 | `data.py`, `pretrain.py`, `schedule.py`, `checkpoint.py` |
+| Pretraining | Masked-language modelling (30%) on 8.0B tokens (FineWeb-Edu, Python code, FineMath, Cosmopedia), warmup-stable-decay schedule, atomic resumable checkpoints, and a budget guard that ends the run before it uses more than $20 of GPU time (about $22 with container CPU/RAM) | `data.py`, `pretrain.py`, `schedule.py`, `checkpoint.py` |
 | Contrastive | sentence-transformers: cached in-batch-negatives loss with hard negatives, batch 512, Matryoshka dims, `query: ` / `passage: ` prompts, ~1M public English pairs (no Stack Exchange data, because three evaluation tasks come from Stack Exchange) | `contrastive.py` |
 | Evaluation | The frozen 12-task MTEB subset and LongMemEval, one Modal L4 per (model, task group), all in parallel | `evaluate.py`, `memory_eval.py`, `eval_tasks.py` |
 | Release | Model cards rendered from results; uploads to the Hugging Face Hub | `release.py` |
 | Safety | A watchdog thread in every paid container stops runs that hang, diverge (NaN loss) or pass a hard dollar cap, and blocks automatic retries after a trip | `watchdog.py`, `modal_app.py` |
-
-## Cost
-
-Real Modal billing (GPU plus container CPU/RAM), read from `modal billing summary` around each step.
-
-| Step | Hardware | Real cost |
-|---|---|---|
-| Setup, 300M-token data sample, H100 benchmark | CPU, H100 | $0.40 |
-| Data preparation (8.1B tokens) | 16 CPUs, 96 min | $1.57 |
-| Pretraining (8.0B tokens) | H100, 4.1 h | $18.07 |
-| Contrastive training: ours | L40S, 54 min | $1.89 |
-| Contrastive training: Ettin-encoder-68m | L40S, 45 min | $1.44 |
-| Contrastive training: DistilRoBERTa-base | L40S, 32 min | $1.14 |
-| Evaluation (7 models x 3 task groups, plus reruns) | L4s, in parallel | $2.07 |
-| **Total** | | **$26.58** of $30 |
 
 ## Reproduce
 
@@ -94,3 +95,7 @@ results/        evaluation scores per model, the results table and the run cost 
 tests/          CPU tests, including the ModernBERT equivalence test and resume-after-kill test
 docs/           write-up
 ```
+
+## License
+
+Code: Apache-2.0 (see [LICENSE](LICENSE)). The trained models are released under the same licence. Datasets and the reference and baseline models keep their own licences.

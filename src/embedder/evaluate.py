@@ -84,7 +84,8 @@ def run_mteb(model_id_or_path: str, out_dir: Path, reference: bool = False, batc
 
 def results_table(results: dict[str, dict[str, float]]) -> str:
     """Markdown table: one row per model, one column per task type (mean of its tasks), and the overall mean
-    of the task-type averages. Scores are shown as fractions with 2 decimals; missing models show n/a."""
+    of the task-type averages. Scores are shown as fractions with 3 decimals (2 decimals can turn a 0.03 gap
+    into 0.02); missing models show n/a."""
     types = _task_types()
     cols = [t for t in TYPE_ORDER if t in set(types.values())]
     # A row's overall is only comparable if it covers every task type that any row covers.
@@ -98,8 +99,8 @@ def results_table(results: dict[str, dict[str, float]]) -> str:
         for task, s in scores.items():
             by_type.setdefault(types[task], []).append(s)
         avgs = {t: sum(v) / len(v) for t, v in by_type.items()}
-        cells = [f"{avgs[c]:.2f}" if c in avgs else "–" for c in cols]
-        overall = f"{sum(avgs.values()) / len(avgs):.2f}" if covered <= set(avgs) else "–"
+        cells = [f"{avgs[c]:.3f}" if c in avgs else "–" for c in cols]
+        overall = f"{sum(avgs.values()) / len(avgs):.3f}" if covered <= set(avgs) else "–"
         lines.append(f"| {model} | " + " | ".join(cells) + f" | {overall} |")
     return "\n".join(lines)
 

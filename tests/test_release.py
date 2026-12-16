@@ -64,7 +64,7 @@ def test_memory_table_labels_recall_any_and_all(tmp_path):
     (tmp_path / "old" / "memory.json").write_text(json.dumps({"recall@5": 0.9, "recall@10": 0.95, "ndcg@10": 0.8}))
     t = memory_table(tmp_path)
     assert "recall-any@5 | recall-all@5" in t.splitlines()[0]
-    assert "| new | 0.96 | 0.81 | 0.98 | 0.90 | 0.87 |" in t and "| old | 0.90 | n/a | 0.95 | n/a | 0.80 |" in t
+    assert "| new | 0.960 | 0.810 | 0.980 | 0.900 | 0.870 |" in t and "| old | 0.900 | n/a | 0.950 | n/a | 0.800 |" in t
 
 
 def test_push_writes_readme_and_uploads(tmp_path):
