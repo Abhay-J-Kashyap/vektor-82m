@@ -54,6 +54,34 @@ print(model.similarity(queries, docs))
 
 Use `prompt_name="query"` for queries and for symmetric tasks (similarity, clustering, classification), and `prompt_name="document"` for passages being searched. Vectors are 576-dim and L2-normalised; `truncate_dim=256`, `128` or `64` gives smaller vectors (Matryoshka training) at a small cost in quality. Inputs are cut at 512 tokens.
 
+## Training recipe
+
+Two stages: pretraining, then post-training (contrastive). There was no separate mid-training stage: the data mix and context length stay the same for the whole of pretraining, including its final learning-rate decay.
+
+**Stage 1: pretraining** (masked-language modelling, from random initialisation; 1 H100, 4.1 h)
+
+| Setting | Value |
+|---|---|
+| Model | 82.2M parameters: 16 layers, hidden 576, 9 heads, GeGLU feed-forward 1536, RoPE, max length 512 |
+| Objective | Masked-language modelling: 30% of tokens selected (80% replaced by the mask token, 10% by a random token, 10% left unchanged); loss only at selected positions |
+| Data | 8.0B tokens (plus 100M held out for validation): FineWeb-Edu 84.6%, Python code (codeparrot-clean) 7.2%, FineMath 5.3%, Cosmopedia 2.9%. Source weights were rescaled by tokens per document so token shares hit their targets |
+| Batch | 1,024 sequences × 512 tokens = 524,288 tokens per step; 15,258 steps |
+| Optimiser | AdamW, peak learning rate 8e-4, betas 0.9 / 0.98, weight decay 1e-5, gradient clipping at 1.0 |
+| Schedule | Warmup-stable-decay: linear warmup over the first 2% of steps, constant, then linear decay to 0 over the last 10% |
+| Precision | bf16 autocast, `torch.compile`, FlashAttention (PyTorch SDPA) |
+| Result | Validation loss 10.48 → 1.81 and masked-token accuracy 63.8%; the final decay phase alone lowered validation loss from about 1.91 to 1.81 |
+
+**Stage 2: post-training** (contrastive, starting from the stage-1 encoder; 1 L40S, 54 min). The two baselines went through this stage only, from their released checkpoints, with identical settings.
+
+| Setting | Value |
+|---|---|
+| Model | The encoder plus mean pooling and L2 normalisation (sentence-transformers) |
+| Loss | Cached multiple-negatives ranking loss (in-batch negatives plus one hard negative where the data has it), scale 20 (temperature 0.05), wrapped in a Matryoshka loss over 576 / 256 / 128 / 64 dimensions |
+| Data | 1.04M English pairs and triplets, one epoch: MS MARCO with BM25 hard negatives (400k), AllNLI triplets (300k), GooAQ (150k), Natural Questions (100k), SQuAD (87.6k). Each batch comes from one dataset (drawn in proportion to size) with no duplicate texts. No Stack Exchange data, because three evaluation tasks come from Stack Exchange |
+| Prompts | `query: ` for queries and for symmetric data (NLI), `passage: ` for documents |
+| Batch | 512 (gradient caching with mini-batches of 64, so it fits on one GPU); 2,029 steps |
+| Optimiser | AdamW, learning rate 1e-4, 5% linear warmup then linear decay, bf16, max length 512 |
+
 ## How it works
 
 | Stage | What happens | Where |

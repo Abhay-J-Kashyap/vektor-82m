@@ -1,4 +1,4 @@
-# Vektor-82M: building an English embedding model from scratch on $30
+# Vektor-82M: building an English embedding model from scratch
 
 ## Why
 
